@@ -1,20 +1,6 @@
 """
-Минимальный тестовый клиент API портала (http://10.29.0.100:9001/api).
+Минимальный тестовый клиент API портала Рудзынг.рф
 
-Запуск:  python server.py
-Адрес:   http://10.29.0.100:9001/api
-Базовый URL API берётся из переменной окружения BASE_URL (или ?base=... в запросе).
-
-Эндпоинты тестера:
-  GET  /start?sessionId=<id>    — эндпоинт игры: портал передаёт sessionId, он сохраняется
-  GET  /sessions                — sessionId, сохранённый для этого клиента (cookie-сессия)
-  GET  /sessions/<sessionId>    — инфо об игроке ("current" = сохранённый из /start)
-  POST /sessions/<sessionId>/points — начисление баллов
-  POST /account/login           — вход по логину/паролю портала
-  POST /request                 — произвольный запрос: {"method", "path", "body"}
-
-Тело POST-запросов — обычный JSON-словарь со значениями.
-Ответ всегда: {"url", "status", "response"}.
 """
 import os
 from datetime import datetime
