@@ -5,15 +5,16 @@
 Порт/хост: переменные окружения PORT (9001) и HOST (0.0.0.0).
 
 Эндпоинты портала:
-  GET/POST /api/start?sessionId=<id>     — старт сессии: сохраняет sessionId, генерирует UserId, Name, Points
-  GET  /api/sessions/<sessionId>         — инфо об игроке; {} если сессия не создана
-  POST /api/sessions/<sessionId>/points  — увеличить очки {"missionId", "points", "deltaTime"}
-  POST /api/account/login                — {"sessionId", "login", "password"} -> {"result": "user exist"} / {"result": "not user"}
+  GET  /                                 — главная: две кнопки запуска игры (залогиненный / анонимный)
+  GET  /launch?mode=logged|anonymous     — запустить server.py, создать сессию и открыть игру
+  GET/POST /api/start?sessionId=<id>     — создать анонимную сессию
+  GET  /api/sessions/<sessionId>         — инфо об игроке; {} для анонимного пользователя или неизвестной сессии
+  POST /api/sessions/<sessionId>/points  — увеличить очки {"points", "missionId", "deltaTime"}
+  POST /api/account/login                — {"sessionId", "login", "password"} -> инфо об игроке (как у сессии) или {}
   GET  /api/results                      — история начислений (для проверки)
 
 Тестовые пользователи (login / password):  student / 123,  teacher / 123
 """
-import itertools
 import os
 import re
 import socket
@@ -35,27 +36,31 @@ USERS = {
     "student": {"password": "123", "UserId": 1, "Name": "Игрок", "Points": 0},
     "teacher": {"password": "123", "UserId": 2, "Name": "Учитель", "Points": 0},
 }
-# sessionId -> {"login": None | логин, "UserId", "Name", "Points"} — гость, пока не залогинился
+# логин, под которым запускается игра кнопкой «для залогиненного пользователя»
+DEFAULT_LOGIN = "student"
+# sessionId -> {"login": None | логин} — None означает анонимного пользователя
 SESSIONS = {}
 RESULTS = []
-_guest_ids = itertools.count(1001)
 
 
-def create_session(session_id: str) -> dict:
-    """Создать сессию с сгенерированными UserId, Name, Points (если её ещё нет)."""
+def create_session(session_id: str, login: str | None = None) -> dict:
+    """Создать сессию (если её ещё нет). login=None — анонимный пользователь."""
     if session_id not in SESSIONS:
-        uid = next(_guest_ids)
-        SESSIONS[session_id] = {"login": None, "UserId": uid, "Name": f"Гость {uid}", "Points": 0}
-        print(f"[START] sessionId={session_id} -> UserId={uid} Name='Гость {uid}' Points=0", flush=True)
+        SESSIONS[session_id] = {"login": login}
+        if login:
+            u = USERS[login]
+            print(f"[START] sessionId={session_id} -> {login} (UserId={u['UserId']}, Name='{u['Name']}')", flush=True)
+        else:
+            print(f"[START] sessionId={session_id} -> анонимный пользователь", flush=True)
     return SESSIONS[session_id]
 
 
 def player(session_id: str):
-    """Текущие данные игрока сессии: из USERS, если залогинен, иначе из самой сессии."""
+    """Данные игрока сессии: из USERS, если залогинен, иначе None (анонимный)."""
     s = SESSIONS.get(session_id)
-    if not s:
+    if not s or not s["login"]:
         return None
-    return USERS[s["login"]] if s["login"] else s
+    return USERS[s["login"]]
 
 
 def public(u: dict) -> dict:
@@ -64,14 +69,17 @@ def public(u: dict) -> dict:
 
 @app.get("/")
 def index():
-    """Главная страница тестового портала: кнопка запуска игры."""
+    """Главная страница тестового портала: две кнопки запуска игры."""
     return """
     <!doctype html>
     <html lang="ru">
     <head><meta charset="utf-8"><title>Тестовый портал</title></head>
     <body style="font-family: sans-serif; padding: 40px;">
-        <form action="/launch" method="get">
-            <button type="submit" style="font-size: 20px; padding: 10px 24px; cursor: pointer;">Запустить игру</button>
+        <form action="/launch" method="get" style="display: flex; gap: 16px; flex-wrap: wrap;">
+            <button type="submit" name="mode" value="logged"
+                    style="font-size: 20px; padding: 10px 24px; cursor: pointer;">Старт игры для залогиненного пользователя</button>
+            <button type="submit" name="mode" value="anonymous"
+                    style="font-size: 20px; padding: 10px 24px; cursor: pointer;">Старт игры для анонимного пользователя</button>
         </form>
     </body>
     </html>
@@ -102,15 +110,19 @@ def start_game() -> None:
 
 @app.get("/launch")
 def launch():
-    """Запустить игру, сгенерировать sessionId и отправить браузер в игру: {GameUrl}/start?sessionId=..."""
+    """Запустить игру, создать сессию (залогиненную или анонимную) и открыть {GameUrl}/start?sessionId=..."""
     start_game()
     if not game_is_running():
         return "Не удалось запустить server.py", 500
 
+    mode = request.args.get("mode", "logged")
     session_id = uuid.uuid4().hex[:8]
-    create_session(session_id)  # портал сам сохраняет сессию и генерирует игрока
+    if mode == "anonymous":
+        create_session(session_id)
+    else:
+        create_session(session_id, login=DEFAULT_LOGIN)
     url = f"{GAME_URL}/start?sessionId={session_id}"
-    print(f"[LAUNCH] sessionId={session_id} -> {url}", flush=True)
+    print(f"[LAUNCH] mode={mode} sessionId={session_id} -> {url}", flush=True)
     return redirect(url)
 
 
@@ -120,7 +132,9 @@ def start():
     session_id = request.args.get("sessionId") or data.get("sessionId") or request.form.get("sessionId")
     if not session_id:
         return jsonify({"error": "нужен sessionId"}), 400
-    return jsonify(public(create_session(session_id)))
+    create_session(session_id)  # анонимная сессия
+    u = player(session_id)
+    return jsonify(public(u) if u else {})
 
 
 @app.get("/api/sessions/<session_id>")
@@ -160,16 +174,16 @@ def account_login():
     if not session_id:
         return jsonify({"error": "нужен sessionId"}), 400
 
-    create_session(session_id)  # сессия могла ещё не стартовать — создаём
+    create_session(session_id)  # сессия могла ещё не стартовать — создаём (анонимную)
     login = data.get("login")
     user = USERS.get(login)
     if user and user["password"] == data.get("password"):
-        SESSIONS[session_id]["login"] = login
-        print(f"[LOGIN] {login} -> sessionId={session_id} (UserId={user['UserId']}, Points={user['Points']})", flush=True)
-        return jsonify({"result": "user exist"})
+        SESSIONS[session_id]["login"] = login  # теперь сессия залогинена под этим пользователем
+        print(f"[LOGIN] ok: {login} -> sessionId={session_id} (UserId={user['UserId']}, Points={user['Points']})", flush=True)
+        return jsonify(public(user))
 
     print(f"[LOGIN] fail: login={login!r} sessionId={session_id}", flush=True)
-    return jsonify({"result": "not user"})
+    return jsonify({})
 
 
 @app.get("/api/results")

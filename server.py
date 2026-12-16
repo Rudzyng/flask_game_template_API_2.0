@@ -22,59 +22,73 @@ from datetime import datetime
 import requests
 from flask import Flask, jsonify, request, session, redirect
 
-#SERVER_URI = "http://10.29.0.100:9001/api"
 SERVER_URI = "http://127.0.0.1:9001"
+SERVER_URI = "http://10.29.0.100:9001/api"
+
 app = Flask(__name__)
 app.json.ensure_ascii = False
 app.secret_key = os.environ.get("SECRET_KEY", "test-api-secret")  # для cookie-сессии
+
+def user_info(session_id, response):
+    if response.status_code != 200:
+        return None
+
+    data = response.json()
+    if data:
+        user_id = data["UserId"]
+        name = data["Name"]
+        points = data["Points"]
+        text_HTML = f"""
+            <p>idsession={session_id} </p>
+            <p>Игрок: {name} (ID: {user_id})</p>
+            <p>Очки: <b>{points}</b></p>
+            <a href="/add-points">Добавить +3 очка</a>
+            """
+        return  text_HTML
+    return None
 
 @app.route("/")
 @app.route("/index")
 def index():
     session_id = session["session_id"]
     response = requests.get(f"{SERVER_URI}/api/sessions/{session_id}")
-    if response.status_code != 200:
-        return "Сервер не запущен"
+    info = user_info(session_id, response)
+    if info:
+        return info
+    return '<p> Пользователь не авторизован </p> <a href="/login">Залогиниться</a>'
 
-    data = response.json()
-
-    user_id = data["UserId"]
-    name = data["Name"]
-    points = data["Points"]
-    text_HTML = f"""
-        <p>idsession={session_id} </p>
-        <p>Игрок: {name} (ID: {user_id})</p>
-        <p>Очки: <b>{points}</b></p>
-        <a href="/add-points">Добавить +10 очков</a>
-        """
-    return text_HTML
 
 @app.route("/start")
 def start():
-    """Эндпоинт игры: {GameUrl}/start?sessionId={sessionId} — сохраняем id и отдаём игрока."""
+    #Игра вызывается такой строкой {GameUrl}/start?sessionId={sessionId}
     session_id = request.args.get("sessionId")
-    if not session_id:
-        return jsonify({"error": "нужен sessionId: /start?sessionId=..."}), 400
     session["session_id"] = session_id
     return redirect("index")
+
 
 @app.route("/add-points")
 def add_points():
     session_id = session["session_id"]
-    # Отправляем запрос на добавление очков на портал
     requests.post(
         f"{SERVER_URI}/api/sessions/{session_id}/points",
-        json={"points": 10}
+        json={"points": 3, "deltatime": 105}
     )
-
     return redirect("/index")
 
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    session_id = session["session_id"]
+    response = requests.post(
+        f"{SERVER_URI}/api/account/login",
+        json={"sessionId": session_id, "login": "student", "password": "123"})
+    info = user_info(session_id, response)
+    if info:
+        return info
+    return '<p> Такого пользователя нет </p> <a href="#">Зарегистрироваться на портале</a>'
 
-# @app.post("/account/login")
-# def account_login():
-#     payload = {"sessionId": last_session(), "login": "", "password": "", **(request.get_json(silent=True) or {})}
-#     return send("POST", "account/login", payload)
-#
+
+
+
 
 
 if __name__ == "__main__":
