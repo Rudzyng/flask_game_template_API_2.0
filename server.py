@@ -66,13 +66,24 @@ def add_points():
 @app.route("/login", methods=["GET", "POST"])
 def login():
     session_id = session["session_id"]
-    response = requests.post(
-        f"{SERVER_URI}/api/account/login",
-        json={"sessionId": session_id, "login": "student", "password": "123"})
-    info = user_info(session_id, response)
-    if info:
-        return info
-    return '<p> Такого пользователя нет </p> <a href="#">Зарегистрироваться на портале</a>'
+    if request.method == "POST":
+        response = requests.post(
+            f"{SERVER_URI}/api/account/login",
+            json={"sessionId": session_id, "login": request.form.get("login"), "password": request.form.get("password")})
+        info = user_info(session_id, response)
+        if info:
+            return info
+        return '<p> Такого пользователя нет </p> <a href="#">Зарегистрироваться на портале</a>'
+    if request.method == "GET":
+        text_HTML = """
+            <form method="post">
+              <input type="text" name="login" placeholder="Логин" required><br><br>
+              <input type="password" name="password" placeholder="Пароль" required><br><br>
+              <button type="submit">Войти</button>
+            </form>
+            """
+        return text_HTML
+
 
 
 
