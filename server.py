@@ -11,7 +11,7 @@ from flask import Flask, jsonify, request, session, redirect
 SERVER_URI = "http://127.0.0.1:9001/api"
 
 #для тестового сервера на универском сервере
-#SERVER_URI = "http://10.29.0.100:9001/api"
+SERVER_URI = "http://10.29.0.100:9001/api"
 
 app = Flask(__name__)
 app.json.ensure_ascii = False
