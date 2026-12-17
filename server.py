@@ -38,6 +38,7 @@ def user_info(session_id, response):
 @app.route("/")
 @app.route("/index")
 def index():
+    print("index")
     session_id = session["session_id"]
     response = requests.get(f"{SERVER_URI}/api/sessions/{session_id}")
     info = user_info(session_id, response)
@@ -50,7 +51,9 @@ def index():
 def start():
     #Игра вызывается такой строкой {GameUrl}/start?sessionId={sessionId}
     session_id = request.args.get("sessionId")
+    print(f"start {session_id}")
     session["session_id"] = session_id
+    print("save sessionId in session")
     return redirect("index")
 
 
