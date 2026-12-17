@@ -8,10 +8,10 @@ import requests
 from flask import Flask, jsonify, request, session, redirect
 
 #для локального тестирования игры
-SERVER_URI = "http://127.0.0.1:9001"
+SERVER_URI = "http://127.0.0.1:9001/api"
 
 #для тестового сервера на универском сервере
-SERVER_URI = "http://10.29.0.100:9001/api"
+#SERVER_URI = "http://10.29.0.100:9001/api"
 
 app = Flask(__name__)
 app.json.ensure_ascii = False
@@ -40,7 +40,7 @@ def user_info(session_id, response):
 def index():
     print("index")
     session_id = session["session_id"]
-    response = requests.get(f"{SERVER_URI}/api/sessions/{session_id}")
+    response = requests.get(f"{SERVER_URI}/sessions/{session_id}")
     info = user_info(session_id, response)
     if info:
         return info
@@ -61,7 +61,7 @@ def start():
 def add_points():
     session_id = session["session_id"]
     requests.post(
-        f"{SERVER_URI}/api/sessions/{session_id}/points",
+        f"{SERVER_URI}/sessions/{session_id}/points",
         json={"points": 3, "deltatime": 105}
     )
     return redirect("/index")
@@ -71,7 +71,7 @@ def login():
     session_id = session["session_id"]
     if request.method == "POST":
         response = requests.post(
-            f"{SERVER_URI}/api/account/login",
+            f"{SERVER_URI}/account/login",
             json={"sessionId": session_id, "login": request.form.get("login"), "password": request.form.get("password")})
         info = user_info(session_id, response)
         if info:
