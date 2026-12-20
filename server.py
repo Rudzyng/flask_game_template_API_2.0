@@ -18,25 +18,27 @@ app.json.ensure_ascii = False
 app.secret_key = os.environ.get("SECRET_KEY", "test-api-secret")  # для cookie-сессии
 
 def user_info(session_id, response):
+    # успешный ответ портала
     if response.status_code != 200:
         return None
 
     data = response.json()
-
+    if session in data: session['session_id'] = data['sessionId']
+    # пользователь залогинен
     if data:
         user_id = data["userId"]
         name = data["name"]
         points = data["points"]
-        session['session_id'] = data['sessionId']
         text_HTML = f"""
             <body style="background: #fff;">
             <p>idsession={session_id} </p>
             <p>Игрок: {name} (ID: {user_id})</p>
             <p>Очки: <b>{points}</b></p>
             <a href="/add-points">Добавить +3 очка</a>
-            """
-        return  text_HTML
+        """
+        return text_HTML
     return None
+
 
 @app.route("/")
 @app.route("/index")
@@ -49,7 +51,7 @@ def index():
         return info
     return ''''
        <body style="background: #fff;">
-        <p> Пользователь не авторизован. Баллы начисляться не будут. </p> <a href="/login">Залогиниться</a>
+        <p> Пользователь не авторизован. Он может играть, но баллы начисляться не будут. </p> <a href="/login">Начислить баллы (залогиниться)</a>
     '''
 
 
