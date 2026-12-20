@@ -23,9 +23,9 @@ def user_info(session_id, response):
 
     data = response.json()
     if data:
-        user_id = data["UserId"]
-        name = data["Name"]
-        points = data["Points"]
+        user_id = data["userId"]
+        name = data["name"]
+        points = data["points"]
         text_HTML = f"""
             <body style="background: #fff;">
             <p>idsession={session_id} </p>
