@@ -23,7 +23,9 @@ def user_info(session_id, response):
         return None
 
     data = response.json()
-    if session in data: session['session_id'] = data['sessionId']
+    if "sessionId" in data:
+        session["session_id"] = data["sessionId"]
+        session_id = session["session_id"]
     # пользователь залогинен
     if data:
         user_id = data["userId"]
