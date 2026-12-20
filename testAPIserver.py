@@ -8,12 +8,11 @@
   GET  /                                 — главная: две кнопки запуска игры (залогиненный / анонимный)
   GET  /launch?mode=logged|anonymous     — запустить server.py, создать сессию и открыть игру
   GET/POST /api/start?sessionId=<id>     — создать анонимную сессию
-  GET  /api/sessions/<sessionId>         — инфо об игроке; {} для анонимного пользователя или неизвестной сессии
+  GET  /api/sessions/<sessionId>         — {"userId", "name", "points"}; {} для анонимного/неизвестного
   POST /api/sessions/<sessionId>/points  — увеличить очки {"points", "missionId", "deltaTime"}
-  POST /api/account/login                — {"sessionId", "login", "password"} -> инфо об игроке (как у сессии) или {}
+  POST /api/account/login                — {"sessionId", "login", "password"} -> {"sessionId", "userId", "name", "points"} или {}
   GET  /api/results                      — история начислений (для проверки)
 
-Тестовые пользователи (login / password):  student / 123,  teacher / 123
 """
 import os
 import re
@@ -33,11 +32,11 @@ app.json.ensure_ascii = False
 GAME_URL = os.environ.get("GAME_URL", "http://127.0.0.1:5000").rstrip("/")
 
 USERS = {
-    "student": {"password": "123", "UserId": 1, "Name": "Игрок", "Points": 0},
-    "teacher": {"password": "123", "UserId": 2, "Name": "Учитель", "Points": 0},
+    "chert": {"password": "123", "UserId": 1, "Name": "Вася", "Points": 6},
+    "test": {"password": "123", "UserId": 2, "Name": "Ломатель", "Points": 0},
 }
 # логин, под которым запускается игра кнопкой «для залогиненного пользователя»
-DEFAULT_LOGIN = "student"
+DEFAULT_LOGIN = "chert"
 # sessionId -> {"login": None | логин} — None означает анонимного пользователя
 SESSIONS = {}
 RESULTS = []
@@ -64,7 +63,8 @@ def player(session_id: str):
 
 
 def public(u: dict) -> dict:
-    return {"UserId": u["UserId"], "Name": u["Name"], "Points": u["Points"]}
+    # формат полей как у реального API портала (camelCase) — под server.py
+    return {"userId": u["UserId"], "name": u["Name"], "points": u["Points"]}
 
 
 @app.get("/")
@@ -180,7 +180,8 @@ def account_login():
     if user and user["password"] == data.get("password"):
         SESSIONS[session_id]["login"] = login  # теперь сессия залогинена под этим пользователем
         print(f"[LOGIN] ok: {login} -> sessionId={session_id} (UserId={user['UserId']}, Points={user['Points']})", flush=True)
-        return jsonify(public(user))
+        # server.py сохраняет sessionId из ответа логина, затем читает userId/name/points
+        return jsonify({"sessionId": session_id, **public(user)})
 
     print(f"[LOGIN] fail: login={login!r} sessionId={session_id}", flush=True)
     return jsonify({})
