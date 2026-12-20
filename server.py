@@ -27,7 +27,7 @@ def user_info(session_id, response):
         name = data["Name"]
         points = data["Points"]
         text_HTML = f"""
-            <style>body {{ background: #fff !important; }}</style>
+            <body style="background: #fff;">
             <p>idsession={session_id} </p>
             <p>Игрок: {name} (ID: {user_id})</p>
             <p>Очки: <b>{points}</b></p>
@@ -46,7 +46,7 @@ def index():
     if info:
         return info
     return ''''
-        <style>body {{ background: #fff !important; }}</style>
+       <body style="background: #fff;">
         <p> Пользователь не авторизован. Баллы начисляться не будут. </p> <a href="/login">Залогиниться</a>
     '''
 
@@ -81,12 +81,12 @@ def login():
         if info:
             return info
         return '''
-            <style>body {{ background: #fff !important; }}</style>
+            <body style="background: #fff;">
             <p> Такого пользователя нет </p> <a href="#">Зарегистрироваться на портале</a>
         '''
     if request.method == "GET":
         text_HTML = """
-            <style>body {{ background: #fff !important; }}</style>
+            <body style="background: #fff;">
             <form method="post">
               <input type="text" name="login" placeholder="Логин" required><br><br>
               <input type="password" name="password" placeholder="Пароль" required><br><br>
