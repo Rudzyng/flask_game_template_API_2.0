@@ -22,10 +22,12 @@ def user_info(session_id, response):
         return None
 
     data = response.json()
+
     if data:
         user_id = data["userId"]
         name = data["name"]
         points = data["points"]
+        session['session_id'] = data['sessionId']
         text_HTML = f"""
             <body style="background: #fff;">
             <p>idsession={session_id} </p>
@@ -66,7 +68,7 @@ def add_points():
     session_id = session["session_id"]
     requests.post(
         f"{SERVER_URI}/sessions/{session_id}/points",
-        json={"points": 3, "deltatime": 105}
+        json={"missionId":1, "points": 3, "deltatime": 105}
     )
     return redirect("/index")
 
@@ -76,7 +78,9 @@ def login():
     if request.method == "POST":
         response = requests.post(
             f"{SERVER_URI}/account/login",
-            json={"sessionId": session_id, "login": request.form.get("login"), "password": request.form.get("password")})
+            json={"sessionId": session_id,
+                  "login": request.form.get("login"),
+                  "password": request.form.get("password")})
         info = user_info(session_id, response)
         if info:
             return info
