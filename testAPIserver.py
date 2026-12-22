@@ -9,13 +9,12 @@
   GET  /launch?mode=logged|anonymous     — запустить server.py, создать сессию и открыть игру
   GET/POST /api/start?sessionId=<id>     — создать анонимную сессию
   GET  /api/sessions/<sessionId>         — {"userId", "name", "points"}; {} для анонимного/неизвестного
-  POST /api/sessions/<sessionId>/points  — увеличить очки {"points", "missionId", "deltaTime"}
+  POST /api/sessions/<sessionId>/points  — увеличить очки {"points", "missionId", "deltatime"} (deltatime — секунды)
   POST /api/account/login                — {"sessionId", "login", "password"} -> {"sessionId", "userId", "name", "points"} или {}
   GET  /api/results                      — история начислений (для проверки)
 
 """
 import os
-import re
 import socket
 import subprocess
 import sys
@@ -156,14 +155,19 @@ def add_points(session_id):
     if points is None:
         return jsonify({"error": "нужен points"}), 400
     mission_id = data.get("missionId", 0)
-    delta_time = str(data.get("deltaTime") or "00:00:00")
-    if not re.fullmatch(r"\d{2}:\d{2}:\d{2}", delta_time):
-        return jsonify({"error": "deltaTime должен быть строкой HH:MM:SS"}), 400
+    # время присылается в секундах (например, 105), а не строкой "00:01:45"
+    delta_time = data.get("deltatime", data.get("deltaTime", 0))
+    try:
+        delta_time = int(delta_time)
+    except (TypeError, ValueError):
+        return jsonify({"error": "deltatime должен быть числом секунд"}), 400
+    if delta_time < 0:
+        return jsonify({"error": "deltatime не может быть отрицательным"}), 400
 
     u["Points"] += points
     RESULTS.append({"sessionId": session_id, "login": SESSIONS[session_id]["login"],
-                    "missionId": mission_id, "points": points, "deltaTime": delta_time})
-    print(f"[POINTS] sessionId={session_id}: +{points} (missionId={mission_id}, deltaTime={delta_time}) -> Points={u['Points']}", flush=True)
+                    "missionId": mission_id, "points": points, "deltatime": delta_time})
+    print(f"[POINTS] sessionId={session_id}: +{points} (missionId={mission_id}, deltatime={delta_time}с) -> Points={u['Points']}", flush=True)
     return jsonify({"result": "points saved", "Points": u["Points"]})
 
 
